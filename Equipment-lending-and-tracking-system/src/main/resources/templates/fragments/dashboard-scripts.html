@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<script th:fragment="dashboardScripts">
+/***************
+LIVE DASHBOARD — CONNECTED TO SPRING BOOT API
+***************/
+
+// sample logged-in user (overridden by data injected from the server)
+const defaultUser = { id: null, username: 'Unknown', role: 'user' };
+const currentUser = window.__currentUser__ ? { ...defaultUser, ...window.__currentUser__ } : defaultUser;
+
+// global data
+let equipment = [];
+let loans = [];
+let reservations = [];
+
+/***************
+UTILITY FUNCTIONS
+***************/
+function showLoading() {
+  document.getElementById('loadingOverlay').style.display = 'flex';
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+// Normalize equipment data to use consistent property names
+function normalizeEquipment(eq) {
+  return {
+    ...eq,
+    availableQuantity: eq.availableQuantity ?? eq.available_quantity ?? 0,
+    totalQuantity: eq.totalQuantity ?? eq.total_quantity ?? 0,
+    maintenance: eq.maintenance ?? 0,
+    description: eq.description ?? ''
+  };
+}
+
+/***************
+LOAD DATA FROM API
+***************/
+async function loadData() {
+  showLoading();
+  try {
+    // Fetch equipment
+    let eqRes, loanRes, resRes;
+    try {
+      const eqResponse = await fetch('/api/equipment');
+      if (!eqResponse.ok) {
+        const errorText = await eqResponse.text();
+        throw new Error(`Equipment API error (${eqResponse.status}): ${errorText || 'Unknown error'}`);
+      }
+      eqRes = await eqResponse.json();
+      console.log('✅ Equipment loaded:', eqRes.length, 'items');
+    } catch (err) {
+      console.error('❌ Error fetching equipment:', err);
+      throw new Error('Failed to fetch equipment: ' + err.message);
+    }
+
+    // Fetch loans
+    try {
+      const loanResponse = await fetch('/api/loans/user/' + currentUser.id);
+      if (!loanResponse.ok) {
+        const errorText = await loanResponse.text();
+        throw new Error(`Loans API error (${loanResponse.status}): ${errorText || 'Unknown error'}`);
+      }
+      loanRes = await loanResponse.json();
+      console.log('✅ Loans loaded:', loanRes.length, 'loans');
+    } catch (err) {
+      console.error('❌ Error fetching loans:', err);
+      // Don't throw - allow dashboard to load with empty loans
+      loanRes = [];
+      console.warn('Continuing with empty loans array');
+    }
+
+    // Fetch reservations
+    try {
+      const resResponse = await fetch('/api/reservations/user/' + currentUser.id);
+      if (!resResponse.ok) {
+        const errorText = await resResponse.text();
+        throw new Error(`Reservations API error (${resResponse.status}): ${errorText || 'Unknown error'}`);
+      }
+      resRes = await resResponse.json();
+      console.log('✅ Reservations loaded:', resRes.length, 'reservations');
+    } catch (err) {
+      console.error('❌ Error fetching reservations:', err);
+      // Don't throw - allow dashboard to load with empty reservations
+      resRes = [];
+      console.warn('Continuing with empty reservations array');
+    }
+
+    equipment = eqRes.map(normalizeEquipment);
+    loans = loanRes || [];
+    reservations = resRes || [];
+    refreshAll();
+    console.log('✅ Dashboard data loaded successfully');
+  } catch (err) {
+    console.error('❌ Error loading dashboard data:', err);
+    const errorMsg = err.message || 'Unknown error occurred';
+    alert('Failed to load dashboard data.\n\nError: ' + errorMsg + '\n\nPlease check:\n1. Server is running\n2. Database connection is active\n3. Check browser console for details');
+  } finally {
+    hideLoading();
+  }
+}
+
+/***************
+RENDER FUNCTIONS
+***************/
+function renderStats() {
+  const total = equipment.reduce((s, e) => s + e.totalQuantity, 0);
+  const available = equipment.reduce((s, e) => s + e.availableQuantity, 0);
+  const maintenance = equipment.reduce((s, e) => s + e.maintenance, 0);
+  const onLoan = loans.filter(l => l.status === 'on-loan').length;
+
+  const totalEquipEl = document.getElementById('totalEquip');
+  const availableCountEl = document.getElementById('availableCount');
+  const onLoanCountEl = document.getElementById('onLoanCount');
+  const maintenanceCountEl = document.getElementById('maintenanceCount');
+  
+  if (totalEquipEl) totalEquipEl.innerText = total;
+  if (availableCountEl) availableCountEl.innerText = available;
+  if (onLoanCountEl) onLoanCountEl.innerText = onLoan;
+  if (maintenanceCountEl) maintenanceCountEl.innerText = maintenance;
+}
+
+function renderNotifications() {
+  const notifs = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const overdue = loans.filter(l => l.status === 'on-loan' && new Date(l.due_date) < today);
+  overdue.forEach(o => {
+    const eq = equipment.find(e => e.id === o.equipment_id);
+    if (eq) notifs.push({ text: `Overdue: ${eq.name} (Loan #${o.id})`, type: 'danger' });
+  });
+  
+  // Add upcoming reservations
+  const upcoming = reservations.filter(r => r.status === 'pending' && new Date(r.reservationDate) >= today);
+  upcoming.forEach(r => {
+    const eq = equipment.find(e => e.id === r.equipmentId);
+    if (eq) notifs.push({ text: `Upcoming reservation: ${eq.name} on ${new Date(r.reservationDate).toLocaleDateString()}`, type: 'info' });
+  });
+  
+  const root = document.getElementById('notifsList');
+  if (!root) {
+    // Element doesn't exist in the DOM, skip rendering
+    return;
+  }
+  
+  root.innerHTML = notifs.length
+    ? notifs.map(n => `<div class="notif-item"><div>${n.text}</div><div style="color:${n.type === 'danger' ? '#ef4444' : '#3b82f6'};font-size:13px;font-weight:600">${n.type}</div></div>`).join('')
+    : '<div class="notif-item"><div style="color:var(--muted)">No notifications</div></div>';
+}
+
+function renderLoans() {
+  const body = document.getElementById('loansBody');
+  if (!body) {
+    // Element doesn't exist in the DOM, skip rendering
+    return;
+  }
+  
+  if (!loans.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No active loans</td></tr>';
+    return;
+  }
+  
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  body.innerHTML = loans.map(l => {
+    const eq = equipment.find(e => e.id === l.equipment_id) || { name: 'Unknown Equipment' };
+    const due = new Date(l.due_date);
+    const isOverdue = l.status === 'on-loan' && due < today;
+    const statusClass = isOverdue
+      ? 'status-chip overdue'
+      : (l.status === 'on-loan' ? 'status-chip onloan' : 'status-chip returned');
+    const statusText = isOverdue ? 'Overdue' : (l.status === 'on-loan' ? 'On loan' : 'Returned');
+    
+    return `<tr>
+      <td>#${l.id}</td>
+      <td>${eq.name}</td>
+      <td>${new Date(l.checkout_date).toLocaleDateString()}</td>
+      <td>${new Date(l.due_date).toLocaleDateString()}</td>
+      <td><span class="${statusClass}">${statusText}</span></td>
+      <td>${l.status === 'on-loan' ? `<button class="btn ghost" onclick="openModal('return', ${l.id})">Return</button>` : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderReservations() {
+  const body = document.getElementById('reservationsBody');
+  if (!body) {
+    // Element doesn't exist in the DOM, skip rendering
+    return;
+  }
+  
+  if (!reservations.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No reservations</td></tr>';
+    return;
+  }
+  
+  body.innerHTML = reservations.map(r => {
+    const eq = equipment.find(e => e.id === r.equipmentId) || { name: 'Unknown Equipment' };
+    const statusClass = r.status === 'pending' ? 'status-chip onloan' : 
+                       r.status === 'approved' ? 'status-chip returned' : 
+                       'status-chip overdue';
+    
+    return `<tr>
+      <td>#${r.id}</td>
+      <td>${eq.name}</td>
+      <td>${new Date(r.reservationDate).toLocaleDateString()}</td>
+      <td>${r.duration} days</td>
+      <td><span class="${statusClass}">${r.status}</span></td>
+      <td>${r.status === 'pending' ? `<button class="btn ghost" onclick="cancelReservation(${r.id})">Cancel</button>` : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAvailableEquipment() {
+  const body = document.getElementById('availableEquipmentBody');
+  if (!body) {
+    // Element doesn't exist in the DOM, skip rendering
+    return;
+  }
+  
+  const availableEquip = equipment.filter(e => e.availableQuantity > 0);
+  
+  if (!availableEquip.length) {
+    body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px"><div style="color:var(--muted);font-size:16px">😔 No equipment currently available</div><div style="color:var(--muted);font-size:13px;margin-top:8px">All items are currently reserved or on loan</div></td></tr>';
+    return;
+  }
+  
+  body.innerHTML = availableEquip.map(eq => {
+    const isLowStock = eq.availableQuantity <= 2;
+    const stockClass = isLowStock ? 'style="font-weight:700;color:#f97316"' : 'style="font-weight:700;color:var(--accent)"';
+    
+    return `<tr>
+      <td><strong>${eq.name}</strong></td>
+      <td style="max-width:300px">${eq.description || 'No description'}</td>
+      <td><span ${stockClass}>${eq.availableQuantity}</span> ${isLowStock ? '⚠️' : ''}</td>
+      <td><span class="status-chip returned">Available</span></td>
+      <td>
+        <button class="btn ghost" style="margin-right:4px" onclick="quickCheckout(${eq.id})">Checkout</button>
+        <button class="btn ghost" onclick="quickReserve(${eq.id})">Reserve</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/***************
+REFRESH DASHBOARD
+***************/
+function refreshAll() {
+  renderStats();
+  renderNotifications();
+  renderLoans();
+  renderReservations();
+  renderAvailableEquipment();
+  
+  const userDisplayEl = document.getElementById('userDisplay');
+  if (userDisplayEl) {
+    userDisplayEl.innerText = currentUser.username;
+  }
+}
+
+/***************
+MODALS
+***************/
+function openModal(type, id) {
+  const root = document.getElementById('modalRoot');
+  let html = '';
+
+  if (type === 'checkout') {
+    if (equipment.length === 0) {
+      alert('No equipment available in the system.');
+      return;
+    }
+    const availableEquipment = equipment.filter(e => e.availableQuantity > 0);
+    if (availableEquipment.length === 0) {
+      alert('No equipment currently available for checkout.');
+      return;
+    }
+    
+    // Pre-select equipment if id is provided
+    const selectedId = id || availableEquipment[0].id;
+    
+    html = `<div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h3>Checkout Item</h3>
+        <div class="form-row">
+          <label>Equipment</label>
+          <select id="eqSelect" class="input">
+            ${availableEquipment.map(e => 
+              `<option value="${e.id}" ${e.id === selectedId ? 'selected' : ''}>${e.name} (${e.availableQuantity} available)</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Due in (days)</label>
+          <input id="dueDays" class="input" type="number" value="7" min="1" max="90" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button class="btn ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn" onclick="doCheckout()">Checkout</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  else if (type === 'return') {
+    const activeLoans = loans.filter(l => l.status === 'on-loan');
+    if (!activeLoans.length) {
+      alert('You have no active loans to return.');
+      return;
+    }
+
+    let loan = id ? activeLoans.find(l => l.id === id) : activeLoans[0];
+    if (!loan) {
+      loan = activeLoans[0];
+    }
+
+    const multipleChoices = !id && activeLoans.length > 1;
+    const selectedEquipment = equipment.find(e => e.id === loan.equipment_id) || { name: 'Unknown Equipment' };
+
+    const loanOptions = activeLoans.map(l => {
+      const eq = equipment.find(e => e.id === l.equipment_id) || { name: 'Unknown Equipment' };
+      return `<option value="${l.id}" ${l.id === loan.id ? 'selected' : ''}>#${l.id} — ${eq.name} (due ${new Date(l.due_date).toLocaleDateString()})</option>`;
+    }).join('');
+
+    const loanDetailBlock = multipleChoices
+      ? `<div class="form-row">
+          <label>Loan to return</label>
+          <select id="returnLoanSelect" class="input">${loanOptions}</select>
+          <small style="color:var(--muted)">Options include loan ID, item, and due date.</small>
+         </div>`
+      : `<p>Loan: <strong>#${loan.id}</strong></p>
+         <p>Equipment: <strong>${selectedEquipment.name}</strong></p>
+         <p>Checked out: <strong>${new Date(loan.checkout_date).toLocaleDateString()}</strong></p>`;
+
+    html = `<div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h3>Return Item</h3>
+        ${loanDetailBlock}
+        <div class="form-row">
+          <label>Condition notes (optional)</label>
+          <input id="cond" class="input" placeholder="e.g., good condition, minor scratch on side" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button class="btn ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn" onclick="doReturn(${multipleChoices ? '' : loan.id})">Confirm Return</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  else if (type === 'reserve') {
+    // Pre-select equipment if id is provided
+    const selectedId = id || equipment[0]?.id;
+    
+    html = `<div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h3>Reserve Item</h3>
+        <div class="form-row">
+          <label>Equipment</label>
+          <select id="reserveEqSelect" class="input">
+            ${equipment.map(e => 
+              `<option value="${e.id}" ${e.id === selectedId ? 'selected' : ''}>${e.name} (${e.availableQuantity} available)</option>`
+            ).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Reservation Date</label>
+          <input id="reserveDate" class="input" type="date" min="${new Date().toISOString().split('T')[0]}" />
+        </div>
+        <div class="form-row">
+          <label>Duration (days)</label>
+          <input id="reserveDuration" class="input" type="number" value="7" min="1" max="30" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button class="btn ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn" onclick="doReserve()">Reserve</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  else if (type === 'report') {
+    html = `<div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h3>Report Maintenance Issue</h3>
+        <div class="form-row">
+          <label>Equipment</label>
+          <select id="reportEqSelect" class="input">
+            ${equipment.map(e => `<option value="${e.id}">${e.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Issue Description</label>
+          <textarea id="issueDesc" class="input" placeholder="Describe the problem with this equipment..." required></textarea>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button class="btn ghost" onclick="closeModal()">Cancel</button>
+          <button class="btn" onclick="doReportMaintenance()">Submit Report</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  else if (type === 'profile') {
+    html = `<div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+      <div class="modal">
+        <h3>Profile</h3>
+        <p><strong>Username:</strong> ${currentUser.username}</p>
+        <p><strong>User ID:</strong> ${currentUser.id}</p>
+        <p><strong>Role:</strong> <em>${currentUser.role}</em></p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+          <button class="btn ghost" onclick="closeModal()">Close</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  root.innerHTML = html;
+  root.style.display = 'block';
+}
+
+function closeModal() {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = '';
+  root.style.display = 'none';
+}
+
+// Helper functions for quick actions
+function quickCheckout(equipmentId) {
+  openModal('checkout', equipmentId);
+}
+
+function quickReserve(equipmentId) {
+  openModal('reserve', equipmentId);
+}
+
+/***************
+ACTION HANDLERS
+***************/
+async function doCheckout() {
+  const eqId = Number(document.getElementById('eqSelect').value);
+  const days = Number(document.getElementById('dueDays').value) || 7;
+  
+  if (days < 1 || days > 90) {
+    alert('Please enter a valid duration between 1 and 90 days.');
+    return;
+  }
+  
+  const checkoutDate = new Date().toISOString().split('T')[0];
+  const dueDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+
+  const loan = {
+    userId: currentUser.id,
+    equipmentId: eqId,
+    checkoutDate: checkoutDate,
+    dueDate: dueDate,
+    status: 'on-loan'
+  };
+  
+  console.log('Sending loan data:', loan);
+
+  try {
+    showLoading();
+    
+    const res = await fetch('/api/loans', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(loan)
+    });
+    
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Checkout failed');
+    }
+    
+    closeModal();
+    await loadData();
+    alert('Item checked out successfully!');
+  } catch (err) {
+    console.error('Full checkout error:', err);
+    alert('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function doReturn(loanId) {
+  const selectedLoanId = loanId || Number(document.getElementById('returnLoanSelect')?.value);
+  if (!selectedLoanId) {
+    alert('Please select a loan to return.');
+    return;
+  }
+  const condition = document.getElementById('cond').value || 'No condition notes provided';
+  
+  try {
+    showLoading();
+    const res = await fetch(`/api/loans/${selectedLoanId}/return?condition=${encodeURIComponent(condition)}`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Return failed');
+    }
+    closeModal();
+    await loadData();
+    alert('Return recorded successfully!');
+  } catch (err) {
+    console.error('Return error:', err);
+    alert('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function doReserve() {
+  const eqId = Number(document.getElementById('reserveEqSelect').value);
+  const date = document.getElementById('reserveDate').value;
+  const duration = Number(document.getElementById('reserveDuration').value) || 7;
+  
+  if (!date) {
+    alert('Please select a reservation date.');
+    return;
+  }
+  
+  if (duration < 1 || duration > 30) {
+    alert('Please enter a valid duration between 1 and 30 days.');
+    return;
+  }
+  
+  const reservation = {
+    userId: currentUser.id,
+    equipmentId: eqId,
+    reservationDate: date,
+    duration: duration
+  };
+
+  console.log('Creating reservation:', reservation);
+
+  try {
+    showLoading();
+    const res = await fetch('/api/reservations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reservation)
+    });
+    
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Reservation failed');
+    }
+    
+    const result = await res.json();
+    console.log('Reservation created:', result);
+    
+    closeModal();
+    await loadData(); // Reload data to see updated available quantities
+    alert('Item reserved successfully! Available quantity has been decreased.');
+  } catch (err) {
+    console.error('Reservation error:', err);
+    alert('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function cancelReservation(id) {
+  if (!confirm('Are you sure you want to cancel this reservation?')) return;
+  
+  try {
+    showLoading();
+    const res = await fetch(`/api/reservations/${id}/cancel`, { method: 'PUT' });
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Cancel failed');
+    }
+    await loadData(); // Reload data to see updated available quantities
+    alert('Reservation cancelled! Available quantity has been restored.');
+  } catch (err) {
+    console.error('Cancel error:', err);
+    alert('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+async function doReportMaintenance() {
+  const eqId = Number(document.getElementById('reportEqSelect').value);
+  const issue = document.getElementById('issueDesc').value.trim();
+  
+  if (!issue) {
+    alert('Please describe the maintenance issue.');
+    return;
+  }
+  
+  const report = {
+    equipmentId: eqId,
+    reportedBy: currentUser.id,
+    issueDescription: issue,
+    reportDate: new Date().toISOString().split('T')[0]
+  };
+
+  try {
+    showLoading();
+    const res = await fetch('/api/maintenance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report)
+    });
+    if (!res.ok) {
+      const error = await res.text();
+      throw new Error(error || 'Report submission failed');
+    }
+    closeModal();
+    await loadData();
+    alert('Maintenance issue reported successfully!');
+  } catch (err) {
+    console.error('Maintenance report error:', err);
+    alert('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+/***************
+INIT DASHBOARD
+***************/
+loadData();
+</script>
+</html>
+

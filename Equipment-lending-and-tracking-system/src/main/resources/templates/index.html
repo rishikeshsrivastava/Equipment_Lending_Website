@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/head :: head"></head>
+<body>
+  <div id="loadingOverlay" class="loading-overlay" style="display:none">
+    <div class="spinner"></div>
+  </div>
+
+  <div class="app">
+    <aside th:replace="fragments/sidebar :: sidebar"></aside>
+    <main th:replace="fragments/dashboard-main :: main"></main>
+  </div>
+
+  <div th:replace="fragments/modal-root :: modalRoot"></div>
+  <script th:if="${currentUser != null}" th:inline="javascript">
+    window.__currentUser__ = /*[[${currentUser}]]*/ {"id":null,"username":"Guest","role":"guest"};
+  </script>
+  <script th:unless="${currentUser != null}">
+    window.__currentUser__ = {"id":null,"username":"Guest","role":"guest"};
+  </script>
+  <script th:replace="fragments/dashboard-scripts :: dashboardScripts"></script>
+</body>
+</html>

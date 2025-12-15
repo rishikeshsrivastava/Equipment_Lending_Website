@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Browse Equipment</title>
+  <style>
+    :root{
+      --blue:#2563eb;
+      --green:#10b981;
+      --orange:#f97316;
+      --red:#ef4444;
+      --muted:#6b7280;
+      --accent:#0ea5a4;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#eef6ff 0%,#f8fafc 100%);color:#0f172a;padding:20px}
+    
+    .container{max-width:1400px;margin:0 auto}
+    
+    .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:16px}
+    .title{font-size:28px;font-weight:700;margin:0}
+    .subtitle{color:var(--muted);font-size:14px;margin-top:4px}
+    .user-info{display:none}
+    
+    .btn{background:var(--blue);color:white;padding:10px 16px;border-radius:8px;border:0;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:14px;transition:all 0.2s}
+    .btn:hover{background:#1d4ed8;transform:translateY(-1px)}
+    .btn:disabled{background:#94a3b8;cursor:not-allowed;transform:none}
+    .btn-success{background:var(--green)}
+    .btn-success:hover{background:#059669}
+    .btn-secondary{background:#64748b;color:white}
+    .btn-secondary:hover{background:#475569}
+    .btn-sm{padding:8px 14px;font-size:13px}
+    
+    .quick-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px}
+    .stat-card{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);text-align:center}
+    .stat-value{font-size:32px;font-weight:700;margin-bottom:4px}
+    .stat-label{font-size:13px;color:var(--muted)}
+    
+    .toolbar{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .search-box{flex:1;min-width:200px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px}
+    .filter-select{padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;cursor:pointer;background:white}
+    
+    .equipment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px}
+    
+    .equipment-card{background:white;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);transition:all 0.3s}
+    .equipment-card:hover{box-shadow:0 8px 24px rgba(0,0,0,0.12);transform:translateY(-4px)}
+    
+    .card-image{height:180px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);display:flex;align-items:center;justify-content:center;font-size:64px}
+    .card-body{padding:20px}
+    
+    .card-header{margin-bottom:12px}
+    .card-title{font-size:20px;font-weight:700;margin:0 0 4px 0}
+    .card-category{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px}
+    
+    .availability-section{background:#f8fafc;padding:12px;border-radius:8px;margin:16px 0;display:flex;justify-content:space-between;align-items:center}
+    .availability-label{font-size:13px;color:var(--muted);font-weight:600}
+    .availability-count{font-size:24px;font-weight:700}
+    .available{color:var(--green)}
+    .low-stock{color:var(--orange)}
+    .out-of-stock{color:var(--red)}
+    
+    .status-badge{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;display:inline-block}
+    .badge-available{background:#dcfce7;color:#166534}
+    .badge-low{background:#fef3c7;color:#92400e}
+    .badge-out{background:#fee2e2;color:#991b1b}
+    
+    .card-description{color:var(--muted);font-size:14px;line-height:1.6;margin:12px 0;min-height:60px}
+    
+    .card-actions{display:flex;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid #f1f5f9}
+    
+    .info-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:#f1f5f9;border-radius:6px;font-size:12px;color:var(--muted);margin-right:8px;margin-top:8px}
+    
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+    .modal{background:white;border-radius:12px;padding:24px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto}
+    .modal h2{margin:0 0 8px 0;font-size:24px}
+    .modal-subtitle{color:var(--muted);margin-bottom:20px}
+    .form-group{margin-bottom:16px}
+    .form-group label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+    .form-input{width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit}
+    .form-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:24px}
+    
+    .loading{text-align:center;padding:40px;color:var(--muted)}
+    .empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+    .empty-state-icon{font-size:64px;margin-bottom:16px;opacity:0.5}
+    
+    .back-link{color:var(--blue);text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-weight:600;margin-bottom:20px}
+    .back-link:hover{text-decoration:underline}
+    
+    @media (max-width:768px){
+      .equipment-grid{grid-template-columns:1fr}
+      .quick-stats{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/index" class="back-link">← Back to Dashboard</a>    
+    <div class="header">
+      <div>
+        <h1 class="title">📦 Browse Equipment</h1>
+        <p class="subtitle">Find and reserve equipment for your needs</p>
+      </div>
+    </div>
+
+    <div class="quick-stats">
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--blue)" id="totalItems">0</div>
+        <div class="stat-label">Total Items</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--green)" id="availableItems">0</div>
+        <div class="stat-label">Available Now</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--accent)" id="categories">0</div>
+        <div class="stat-label">Categories</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" class="search-box" id="searchInput" placeholder="🔍 Search by name, category, or description..." onkeyup="filterEquipment()">
+      <select class="filter-select" id="statusFilter" onchange="filterEquipment()">
+        <option value="all">All Equipment</option>
+        <option value="available">Available Only</option>
+        <option value="low">Low Stock</option>
+      </select>
+      <select class="filter-select" id="categoryFilter" onchange="filterEquipment()">
+        <option value="all">All Categories</option>
+      </select>
+    </div>
+
+    <div id="equipmentGrid" class="equipment-grid">
+      <div class="loading">Loading equipment catalog...</div>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+
+  <script>
+    const currentUser = { id: 1, username: 'rahul', role: 'user' };
+    let allEquipment = [];
+    let filteredEquipment = [];
+
+    const categoryIcons = {
+      'Laptops': '💻',
+      'Projectors': '📽️',
+      'Cameras': '📷',
+      'Audio': '🎙️',
+      'Networking': '🌐',
+      'Tools': '🔧',
+      'General': '📦'
+    };
+
+    function normalizeEquipment(eq) {
+      return {
+        ...eq,
+        availableQuantity: eq.availableQuantity ?? eq.available_quantity ?? 0,
+        totalQuantity: eq.totalQuantity ?? eq.total_quantity ?? 0,
+        maintenance: eq.maintenance ?? 0,
+        description: eq.description ?? '',
+        category: eq.category ?? 'General'
+      };
+    }
+    
+    async function loadCurrentUser() {
+      try {
+        const res = await fetch('/api/user/current');
+        if (res.ok) {
+          const userData = await res.json();
+          currentUser.id = userData.id;
+          currentUser.username = userData.username;
+          currentUser.role = userData.role;
+        }
+      } catch (err) {
+        console.log('Using default user');
+      }
+    }
+
+    loadCurrentUser().then(() => loadEquipment());
+
+    async function loadEquipment() {
+      try {
+        console.log('Fetching equipment from /api/equipment...');
+        const res = await fetch('/api/equipment');
+        if (!res.ok) throw new Error('Failed to load equipment: ' + res.status);
+        
+        const data = await res.json();
+        console.log('Equipment data received:', data);
+        
+        allEquipment = data.map(normalizeEquipment);
+        filteredEquipment = [...allEquipment];
+        
+        console.log('Normalized equipment:', allEquipment);
+        
+        renderStats();
+        renderEquipment();
+        populateCategoryFilter();
+      } catch (err) {
+        console.error('Error loading equipment:', err);
+        document.getElementById('equipmentGrid').innerHTML = 
+          '<div class="empty-state"><div class="empty-state-icon">❌</div><p>Failed to load equipment catalog: ' + err.message + '</p></div>';
+      }
+    }
+
+    function initUser() {
+      console.log('Current user:', currentUser);
+      const userName = currentUser.username || 'Guest';
+      const userAvatar = userName.charAt(0).toUpperCase();
+      
+      document.getElementById('userName').textContent = userName;
+      document.getElementById('userAvatar').textContent = userAvatar;
+      
+      console.log('User initialized:', userName);
+    }
+
+    function renderStats() {
+      const totalItems = allEquipment.length;
+      const availableItems = allEquipment.filter(eq => eq.availableQuantity > 0).length;
+      const categories = [...new Set(allEquipment.map(eq => eq.category))].length;
+
+      console.log('Rendering stats:', {totalItems, availableItems, categories});
+
+      document.getElementById('totalItems').textContent = totalItems;
+      document.getElementById('availableItems').textContent = availableItems;
+      document.getElementById('categories').textContent = categories;
+    }
+
+    function populateCategoryFilter() {
+      const categories = [...new Set(allEquipment.map(eq => eq.category))];
+      const select = document.getElementById('categoryFilter');
+      select.innerHTML = '<option value="all">All Categories</option>' +
+        categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+    }
+
+    function getIcon(category) {
+      return categoryIcons[category] || categoryIcons['General'];
+    }
+
+    function getStatusInfo(eq) {
+      if (eq.availableQuantity === 0) {
+        return {
+          badge: '<span class="status-badge badge-out">Out of Stock</span>',
+          class: 'out-of-stock',
+          text: 'Currently unavailable'
+        };
+      } else if (eq.availableQuantity <= 2) {
+        return {
+          badge: '<span class="status-badge badge-low">Low Stock</span>',
+          class: 'low-stock',
+          text: 'Limited availability'
+        };
+      } else {
+        return {
+          badge: '<span class="status-badge badge-available">Available</span>',
+          class: 'available',
+          text: 'Ready to borrow'
+        };
+      }
+    }
+
+    function renderEquipment() {
+      const grid = document.getElementById('equipmentGrid');
+      
+      if (filteredEquipment.length === 0) {
+        grid.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><p>No equipment found matching your criteria</p></div>';
+        return;
+      }
+
+      grid.innerHTML = filteredEquipment.map(eq => {
+        const status = getStatusInfo(eq);
+        const icon = getIcon(eq.category);
+        const canCheckout = eq.availableQuantity > 0;
+        
+        return `
+        <div class="equipment-card">
+          <div class="card-image">${icon}</div>
+          <div class="card-body">
+            <div class="card-header">
+              <h3 class="card-title">${eq.name}</h3>
+              <div class="card-category">${eq.category}</div>
+            </div>
+            
+            <p class="card-description">${eq.description || 'No description available for this equipment.'}</p>
+            
+            <div class="availability-section">
+              <div>
+                <div class="availability-label">Available to Borrow</div>
+                <div class="availability-count ${status.class}">${eq.availableQuantity}</div>
+              </div>
+              ${status.badge}
+            </div>
+            
+            <div>
+              ${eq.maintenance > 0 ? `<span class="info-badge">⚠️ ${eq.maintenance} in maintenance</span>` : ''}
+              <span class="info-badge">📊 ${eq.totalQuantity} total units</span>
+            </div>
+            
+            <div class="card-actions">
+              ${canCheckout ? 
+                `<button class="btn btn-sm" onclick="openCheckoutModal(${eq.id})">📤 Checkout</button>
+                 <button class="btn btn-sm btn-secondary" onclick="openReserveModal(${eq.id})">📅 Reserve</button>` :
+                `<button class="btn btn-sm" disabled>Unavailable</button>
+                 <button class="btn btn-sm btn-secondary" onclick="openReserveModal(${eq.id})">📅 Reserve Later</button>`
+              }
+              <button class="btn btn-sm btn-secondary" onclick="viewDetails(${eq.id})">ℹ️ Details</button>
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function filterEquipment() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      const category = document.getElementById('categoryFilter').value;
+
+      filteredEquipment = allEquipment.filter(eq => {
+        const matchesSearch = eq.name.toLowerCase().includes(search) || 
+                             eq.category.toLowerCase().includes(search) ||
+                             (eq.description && eq.description.toLowerCase().includes(search));
+        
+        let matchesStatus = true;
+        if (status === 'available') matchesStatus = eq.availableQuantity > 0;
+        else if (status === 'low') matchesStatus = eq.availableQuantity > 0 && eq.availableQuantity <= 2;
+
+        const matchesCategory = category === 'all' || eq.category === category;
+
+        return matchesSearch && matchesStatus && matchesCategory;
+      });
+
+      renderEquipment();
+    }
+
+    function openCheckoutModal(id) {
+      const eq = allEquipment.find(e => e.id === id);
+      if (!eq) return;
+
+      const html = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal">
+            <h2>📤 Checkout Equipment</h2>
+            <p class="modal-subtitle">${eq.name} - ${eq.availableQuantity} available</p>
+            <form id="checkoutForm" onsubmit="submitCheckout(event, ${id})">
+              <div class="form-group">
+                <label>How many days do you need it? *</label>
+                <input type="number" class="form-input" id="checkoutDays" min="1" max="90" value="7" required>
+                <small style="color:var(--muted)">Maximum: 90 days</small>
+              </div>
+              <div class="form-group">
+                <label>Purpose (optional)</label>
+                <input type="text" class="form-input" id="checkoutPurpose" placeholder="e.g., Project presentation">
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn">Checkout Now</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = html;
+    }
+
+    function openReserveModal(id) {
+      const eq = allEquipment.find(e => e.id === id);
+      if (!eq) return;
+
+      const today = new Date().toISOString().split('T')[0];
+      const html = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal">
+            <h2>📅 Reserve Equipment</h2>
+            <p class="modal-subtitle">${eq.name}</p>
+            <form id="reserveForm" onsubmit="submitReserve(event, ${id})">
+              <div class="form-group">
+                <label>Reservation Date *</label>
+                <input type="date" class="form-input" id="reserveDate" min="${today}" required>
+              </div>
+              <div class="form-group">
+                <label>Duration (days) *</label>
+                <input type="number" class="form-input" id="reserveDuration" min="1" max="30" value="7" required>
+                <small style="color:var(--muted)">Maximum: 30 days</small>
+              </div>
+              <div class="form-group">
+                <label>Purpose (optional)</label>
+                <input type="text" class="form-input" id="reservePurpose" placeholder="e.g., Upcoming event">
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-success">Reserve</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = html;
+    }
+
+    function viewDetails(id) {
+      const eq = allEquipment.find(e => e.id === id);
+      if (!eq) return;
+
+      const status = getStatusInfo(eq);
+      const html = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal">
+            <h2>${getIcon(eq.category)} ${eq.name}</h2>
+            <p class="modal-subtitle">${eq.category}</p>
+            
+            <div style="background:#f8fafc;padding:16px;border-radius:8px;margin:16px 0">
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
+                <div>
+                  <div style="font-size:24px;font-weight:700;color:var(--blue)">${eq.totalQuantity}</div>
+                  <div style="font-size:12px;color:var(--muted)">Total Units</div>
+                </div>
+                <div>
+                  <div style="font-size:24px;font-weight:700;color:var(--green)">${eq.availableQuantity}</div>
+                  <div style="font-size:12px;color:var(--muted)">Available</div>
+                </div>
+                <div>
+                  <div style="font-size:24px;font-weight:700;color:var(--orange)">${eq.maintenance}</div>
+                  <div style="font-size:12px;color:var(--muted)">Maintenance</div>
+                </div>
+              </div>
+            </div>
+            
+            <div style="margin:16px 0">
+              <strong>Status:</strong> ${status.badge}
+              <p style="color:var(--muted);margin-top:8px">${status.text}</p>
+            </div>
+            
+            <div style="margin:16px 0">
+              <strong>Description:</strong>
+              <p style="color:var(--muted);margin-top:8px">${eq.description || 'No description available.'}</p>
+            </div>
+            
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+              ${eq.availableQuantity > 0 ? 
+                `<button type="button" class="btn" onclick="closeModal();openCheckoutModal(${id})">Checkout</button>` :
+                `<button type="button" class="btn btn-success" onclick="closeModal();openReserveModal(${id})">Reserve</button>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = html;
+    }
+
+    async function submitCheckout(e, equipmentId) {
+      e.preventDefault();
+      const days = parseInt(document.getElementById('checkoutDays').value);
+      
+      const checkoutDate = new Date().toISOString().split('T')[0];
+      const dueDate = new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+
+      const loan = {
+        userId: currentUser.id,
+        equipmentId: equipmentId,
+        checkoutDate: checkoutDate,
+        dueDate: dueDate,
+        status: 'on-loan'
+      };
+
+      try {
+        const res = await fetch('/api/loans', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(loan)
+        });
+        
+        if (!res.ok) throw new Error(await res.text());
+        
+        closeModal();
+        await loadEquipment();
+        alert('✅ Equipment checked out successfully! Due date: ' + new Date(dueDate).toLocaleDateString());
+      } catch (err) {
+        alert('❌ Checkout failed: ' + err.message);
+      }
+    }
+
+    async function submitReserve(e, equipmentId) {
+      e.preventDefault();
+      const date = document.getElementById('reserveDate').value;
+      const duration = parseInt(document.getElementById('reserveDuration').value);
+
+      const reservation = {
+        userId: currentUser.id,
+        equipmentId: equipmentId,
+        reservationDate: date,
+        duration: duration
+      };
+
+      try {
+        const res = await fetch('/api/reservations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reservation)
+        });
+        
+        if (!res.ok) throw new Error(await res.text());
+        
+        closeModal();
+        await loadEquipment();
+        alert('✅ Equipment reserved successfully for ' + new Date(date).toLocaleDateString());
+      } catch (err) {
+        alert('❌ Reservation failed: ' + err.message);
+      }
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+    }
+  </script>
+</body>
+</html>

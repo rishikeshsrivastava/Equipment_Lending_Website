@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Maintenance Reports</title>
+  <style>
+    :root{
+      --blue:#2563eb;
+      --green:#10b981;
+      --orange:#f97316;
+      --red:#ef4444;
+      --muted:#6b7280;
+      --yellow:#eab308;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#eef6ff 0%,#f8fafc 100%);color:#0f172a;padding:20px}
+    
+    .container{max-width:1400px;margin:0 auto}
+    
+    .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:16px}
+    .title{font-size:28px;font-weight:700;margin:0}
+    .subtitle{color:var(--muted);font-size:14px;margin-top:4px}
+    
+    .btn{background:var(--blue);color:white;padding:10px 16px;border-radius:8px;border:0;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:14px;transition:all 0.2s}
+    .btn:hover{background:#1d4ed8}
+    .btn-warning{background:var(--orange)}
+    .btn-warning:hover{background:#ea580c}
+    .btn-sm{padding:6px 12px;font-size:13px}
+    .btn-secondary{background:#64748b}
+    .btn-secondary:hover{background:#475569}
+    
+    .back-link{color:var(--blue);text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-weight:600;margin-bottom:20px}
+    .back-link:hover{text-decoration:underline}
+    
+    .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+    .stat-card{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);text-align:center}
+    .stat-value{font-size:32px;font-weight:700;margin-bottom:4px}
+    .stat-label{font-size:13px;color:var(--muted)}
+    
+    .toolbar{background:white;padding:16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);margin-bottom:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .search-box{flex:1;min-width:200px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px}
+    .filter-select{padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;cursor:pointer;background:white}
+    
+    .reports-grid{display:grid;gap:16px}
+    
+    .report-card{background:white;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.06);display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:start;transition:all 0.2s}
+    .report-card:hover{box-shadow:0 8px 16px rgba(0,0,0,0.1)}
+    
+    .report-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px}
+    .icon-pending{background:#fef3c7}
+    .icon-progress{background:#dbeafe}
+    .icon-resolved{background:#dcfce7}
+    .icon-cancelled{background:#fee2e2}
+    
+    .report-content{flex:1}
+    .report-header{display:flex;justify-content:space-between;align-items:start;margin-bottom:8px}
+    .report-title{font-size:16px;font-weight:700;margin:0}
+    .report-id{font-size:12px;color:var(--muted);font-weight:600}
+    .report-equipment{color:var(--blue);font-size:14px;margin:4px 0}
+    .report-description{color:var(--muted);font-size:14px;line-height:1.5;margin:8px 0}
+    .report-meta{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:12px}
+    
+    .status-badge{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;display:inline-block}
+    .badge-pending{background:#fef3c7;color:#92400e}
+    .badge-progress{background:#dbeafe;color:#1e40af}
+    .badge-resolved{background:#dcfce7;color:#166534}
+    .badge-cancelled{background:#fee2e2;color:#991b1b}
+    
+    .report-actions{display:flex;flex-direction:column;gap:8px}
+    
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+    .modal{background:white;border-radius:12px;padding:24px;max-width:600px;width:100%;max-height:90vh;overflow-y:auto}
+    .modal h2{margin:0 0 8px 0;font-size:24px}
+    .modal-subtitle{color:var(--muted);margin-bottom:20px}
+    .form-group{margin-bottom:16px}
+    .form-group label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+    .form-input{width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;font-family:inherit}
+    textarea.form-input{min-height:100px;resize:vertical}
+    .form-actions{display:flex;gap:12px;justify-content:flex-end;margin-top:24px}
+    
+    .loading{text-align:center;padding:40px;color:var(--muted)}
+    .empty-state{text-align:center;padding:60px 20px;color:var(--muted)}
+    .empty-state-icon{font-size:64px;margin-bottom:16px;opacity:0.5}
+    
+    @media (max-width:768px){
+      .report-card{grid-template-columns:1fr;gap:12px}
+      .stats-grid{grid-template-columns:repeat(2,1fr)}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/index" class="back-link">← Back to Dashboard</a>
+    
+    <div class="header">
+      <div>
+        <h1 class="title">🛠️ Maintenance Reports</h1>
+        <p class="subtitle">Report and track equipment issues</p>
+      </div>
+      <button class="btn btn-warning" onclick="openReportModal()">
+        <span>⚠️</span> Report Issue
+      </button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--muted)" id="totalReports">0</div>
+        <div class="stat-label">Total Reports</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--yellow)" id="pendingReports">0</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--blue)" id="progressReports">0</div>
+        <div class="stat-label">In Progress</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color:var(--green)" id="resolvedReports">0</div>
+        <div class="stat-label">Resolved</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" class="search-box" id="searchInput" placeholder="🔍 Search by equipment or issue..." onkeyup="filterReports()">
+      <select class="filter-select" id="statusFilter" onchange="filterReports()">
+        <option value="all">All Status</option>
+        <option value="pending">Pending</option>
+        <option value="in-progress">In Progress</option>
+        <option value="resolved">Resolved</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </div>
+
+    <div id="reportsGrid" class="reports-grid">
+      <div class="loading">Loading maintenance reports...</div>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+
+  <script>
+    const currentUser = { id: 1, username: 'rahul', role: 'user' };
+    let allReports = [];
+    let filteredReports = [];
+    let equipment = [];
+
+    const statusIcons = {
+      'pending': '⏳',
+      'in-progress': '🔧',
+      'resolved': '✅',
+      'cancelled': '❌'
+    };
+
+    async function loadData() {
+      try {
+        const [reportsRes, equipmentRes] = await Promise.all([
+          fetch('/api/maintenance/user/' + currentUser.id),
+          fetch('/api/equipment')
+        ]);
+        
+        if (!reportsRes.ok) throw new Error('Failed to load reports');
+        if (!equipmentRes.ok) throw new Error('Failed to load equipment');
+        
+        allReports = await reportsRes.json();
+        equipment = await equipmentRes.json();
+        filteredReports = [...allReports];
+        
+        console.log('Reports loaded:', allReports);
+        console.log('Equipment loaded:', equipment);
+        
+        renderStats();
+        renderReports();
+      } catch (err) {
+        console.error('Error:', err);
+        document.getElementById('reportsGrid').innerHTML = 
+          '<div class="empty-state"><div class="empty-state-icon">❌</div><p>Failed to load maintenance reports</p></div>';
+      }
+    }
+
+    function renderStats() {
+      const total = allReports.length;
+      const pending = allReports.filter(r => r.status === 'pending').length;
+      const progress = allReports.filter(r => r.status === 'in-progress').length;
+      const resolved = allReports.filter(r => r.status === 'resolved').length;
+
+      document.getElementById('totalReports').textContent = total;
+      document.getElementById('pendingReports').textContent = pending;
+      document.getElementById('progressReports').textContent = progress;
+      document.getElementById('resolvedReports').textContent = resolved;
+    }
+
+    function getEquipmentName(equipmentId) {
+      const eq = equipment.find(e => e.id === equipmentId);
+      return eq ? eq.name : 'Unknown Equipment';
+    }
+
+    function renderReports() {
+      const grid = document.getElementById('reportsGrid');
+      
+      if (filteredReports.length === 0) {
+        grid.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><p>No maintenance reports found</p></div>';
+        return;
+      }
+
+      grid.innerHTML = filteredReports.map(report => {
+        const statusClass = `badge-${report.status}`;
+        const iconClass = `icon-${report.status}`;
+        const icon = statusIcons[report.status] || '🛠️';
+        const equipName = getEquipmentName(report.equipmentId);
+        
+        return `
+          <div class="report-card">
+            <div class="report-icon ${iconClass}">${icon}</div>
+            
+            <div class="report-content">
+              <div class="report-header">
+                <div>
+                  <h3 class="report-title">Issue Report</h3>
+                  <div class="report-id">#${report.id}</div>
+                </div>
+                <span class="status-badge ${statusClass}">${report.status}</span>
+              </div>
+              
+              <div class="report-equipment">📦 ${equipName}</div>
+              <div class="report-description">${report.issueDescription}</div>
+              
+              ${report.resolutionNotes ? `<div style="background:#f8fafc;padding:12px;border-radius:8px;margin-top:8px">
+                <strong style="font-size:13px;color:var(--green)">✅ Resolution:</strong>
+                <div style="color:var(--muted);font-size:13px;margin-top:4px">${report.resolutionNotes}</div>
+              </div>` : ''}
+              
+              <div class="report-meta">
+                <span>📅 Reported: ${new Date(report.reportDate).toLocaleDateString()}</span>
+                ${report.resolvedDate ? `<span>✅ Resolved: ${new Date(report.resolvedDate).toLocaleDateString()}</span>` : ''}
+              </div>
+            </div>
+            
+            <div class="report-actions">
+              <button class="btn btn-sm btn-secondary" onclick="viewDetails(${report.id})">View Details</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterReports() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+
+      filteredReports = allReports.filter(report => {
+        const equipName = getEquipmentName(report.equipmentId).toLowerCase();
+        const matchesSearch = equipName.includes(search) || 
+                             report.issueDescription.toLowerCase().includes(search);
+        
+        const matchesStatus = status === 'all' || report.status === status;
+
+        return matchesSearch && matchesStatus;
+      });
+
+      renderReports();
+    }
+
+    function openReportModal() {
+      if (equipment.length === 0) {
+        alert('Loading equipment data...');
+        return;
+      }
+      
+      const html = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal">
+            <h2>⚠️ Report Maintenance Issue</h2>
+            <p class="modal-subtitle">Help us keep equipment in good condition</p>
+            <form id="reportForm" onsubmit="submitReport(event)">
+              <div class="form-group">
+                <label>Equipment *</label>
+                <select class="form-input" id="reportEquipment" required>
+                  <option value="">Select equipment...</option>
+                  ${equipment.map(eq => `<option value="${eq.id}">${eq.name}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Issue Description *</label>
+                <textarea class="form-input" id="reportIssue" placeholder="Please describe the problem in detail..." required></textarea>
+              </div>
+              <div class="form-group">
+                <label>Severity</label>
+                <select class="form-input" id="reportSeverity">
+                  <option value="low">Low - Minor issue</option>
+                  <option value="medium" selected>Medium - Affects usability</option>
+                  <option value="high">High - Equipment unusable</option>
+                </select>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-warning">Submit Report</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = html;
+    }
+
+    async function submitReport(e) {
+      e.preventDefault();
+      
+      const data = {
+        equipmentId: parseInt(document.getElementById('reportEquipment').value),
+        reportedBy: currentUser.id,
+        issueDescription: document.getElementById('reportIssue').value,
+        reportDate: new Date().toISOString().split('T')[0]
+      };
+
+      try {
+        const res = await fetch('/api/maintenance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        
+        if (!res.ok) throw new Error(await res.text());
+        
+        closeModal();
+        await loadData();
+        alert('✅ Maintenance issue reported successfully! Our team will review it soon.');
+      } catch (err) {
+        alert('❌ Error: ' + err.message);
+      }
+    }
+
+    function viewDetails(id) {
+      const report = allReports.find(r => r.id === id);
+      if (!report) return;
+      
+      const equipName = getEquipmentName(report.equipmentId);
+      const statusClass = `badge-${report.status}`;
+      
+      const html = `
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="modal">
+            <h2>Maintenance Report Details</h2>
+            <p class="modal-subtitle">Report #${report.id}</p>
+            
+            <div style="background:#f8fafc;padding:16px;border-radius:8px;margin-bottom:16px">
+              <div style="display:grid;grid-template-columns:120px 1fr;gap:12px;font-size:14px">
+                <strong>Status:</strong>
+                <span class="status-badge ${statusClass}">${report.status}</span>
+                
+                <strong>Equipment:</strong>
+                <span>${equipName}</span>
+                
+                <strong>Reported:</strong>
+                <span>${new Date(report.reportDate).toLocaleDateString()}</span>
+                
+                ${report.resolvedDate ? `
+                  <strong>Resolved:</strong>
+                  <span>${new Date(report.resolvedDate).toLocaleDateString()}</span>
+                ` : ''}
+              </div>
+            </div>
+            
+            <div style="margin-bottom:16px">
+              <strong>Issue Description:</strong>
+              <p style="color:var(--muted);margin-top:8px;line-height:1.6">${report.issueDescription}</p>
+            </div>
+            
+            ${report.resolutionNotes ? `
+              <div style="background:#dcfce7;padding:16px;border-radius:8px;margin-bottom:16px">
+                <strong style="color:var(--green)">✅ Resolution Notes:</strong>
+                <p style="color:#166534;margin-top:8px;line-height:1.6">${report.resolutionNotes}</p>
+              </div>
+            ` : ''}
+            
+            <div class="form-actions">
+              <button type="button" class="btn" onclick="closeModal()">Close</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modalRoot').innerHTML = html;
+    }
+
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

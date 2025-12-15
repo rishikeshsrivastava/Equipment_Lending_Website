@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Equipment Lending — Dashboard</title>
+  <style>
+    :root{
+      --blue:#2563eb;
+      --red:#7593eb; 
+      --muted:#6b7280; 
+      --card:#f8fafc; 
+      --bg:#f3f6fb;
+      --glass: rgba(255,255,255,0.85);
+      --accent:#0ea5a4;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#eef6ff 0%,#f8fafc 100%);color:#0f172a}
+    .app{display:flex;min-height:100vh}
+    
+    /* Loading overlay */
+    .loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,0.9);display:flex;align-items:center;justify-content:center;z-index:50}
+    .spinner{border:3px solid #e5e7eb;border-top-color:var(--blue);border-radius:50%;width:40px;height:40px;animation:spin 0.8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    
+    /* Sidebar */
+    .sidebar{width:220px;background:linear-gradient(180deg, rgba(37,99,235,0.95), rgba(37,99,235,0.9));color:white;padding:20px 16px;display:flex;flex-direction:column;gap:12px}
+    .brand{font-weight:700;font-size:18px;letter-spacing:0.2px}
+    .nav{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+    .nav a{color:rgba(255,255,255,0.95);text-decoration:none;padding:8px;border-radius:8px;display:flex;gap:12px;align-items:center}
+    .nav a:hover{background:rgba(255,255,255,0.06)}
+    .nav .muted{opacity:0.9;font-size:13px;color:rgba(255,255,255,0.9)}
+
+    /* Main */
+    .main{flex:1;padding:24px}
+    .header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:16px}
+    .title{font-size:20px;font-weight:700}
+    .controls{display:flex;gap:12px;align-items:center}
+    .btn{background:var(--blue);color:white;padding:10px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer;box-shadow:0 6px 14px rgba(37,99,235,0.12)}
+    .btn:hover{background:#1d4ed8}
+    .btn.ghost{background:transparent;color:var(--muted);box-shadow:none;border:1px solid #e6eefc}
+    .btn.ghost:hover{background:#f8fafc}
+    .btn:disabled{opacity:0.5;cursor:not-allowed}
+
+    /* Cards row */
+    .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+    .card{background:white;padding:14px;border-radius:12px;box-shadow:0 6px 14px rgba(15,23,42,0.04);display:flex;flex-direction:column;gap:8px}
+    .card .big{font-size:20px;font-weight:700}
+    .card .label{font-size:13px;color:var(--muted)}
+
+    /* Quick actions + notifications */
+    .top-row{display:flex;gap:16px;margin-bottom:18px}
+    .quick{flex:0 0 320px;background:var(--glass);padding:14px;border-radius:12px;backdrop-filter: blur(6px);box-shadow:0 6px 14px rgba(15,23,42,0.03)}
+    .quick h4{margin:0 0 8px 0}
+    .qa-btn{display:block;width:100%;padding:10px;border-radius:10px;border:0;margin-bottom:8px;font-weight:600;cursor:pointer}
+    .qa-btn.primary{background:var(--accent);color:white}
+    .qa-btn.primary:hover{background:#0d9190}
+    .qa-btn.secondary{background:#fff;border:1px solid #e6eefc;color:var(--muted)}
+    .qa-btn.secondary:hover{background:#f8fafc}
+
+    .notifs{flex:1;background:white;padding:14px;border-radius:12px;box-shadow:0 6px 14px rgba(15,23,42,0.03)}
+    .notif-item{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #eef3ff}
+    .notif-item:last-child{border-bottom:none}
+
+    /* Table */
+    .card-table{background:white;padding:14px;border-radius:12px;box-shadow:0 6px 14px rgba(15,23,42,0.03)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #f1f5f9;font-size:14px}
+    th{font-size:13px;color:var(--muted);font-weight:700}
+    .status-chip{padding:6px 8px;border-radius:999px;font-weight:700;font-size:12px;color:white;display:inline-block}
+    .onloan{background:#f97316}
+    .returned{background:#10b981}
+    .overdue{background:#ef4444}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:40}
+    .modal{background:white;border-radius:12px;padding:18px;min-width:320px;max-width:600px;box-shadow:0 12px 36px rgba(2,6,23,0.3)}
+    .modal h3{margin-top:0}
+    .form-row{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+    .input,select{padding:8px;border-radius:8px;border:1px solid #e6eefc}
+    textarea.input{min-height:80px;font-family:inherit}
+
+    /* responsive */
+    @media (max-width:1000px){
+      .cards{grid-template-columns:repeat(2,1fr)}
+      .sidebar{display:none}
+      .top-row{flex-direction:column}
+      .quick{flex:1}
+    }
+  </style>
+</head>
+</html>
+

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Signup Form</title>
+
+  <!-- Fixed Ionicons CDN -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+
+  <!-- Correct CSS path -->
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+
+<body>
+<section>
+
+  <form id="signupForm">
+    <h1>Sign Up</h1>
+
+    <div class="inputbox">
+      <ion-icon name="person-outline"></ion-icon>
+      <input type="text" id="username" name="username" required>
+      <label for="username">Name</label>
+    </div>
+
+    <div class="inputbox">
+      <ion-icon name="mail-outline"></ion-icon>
+      <input type="email" id="email" name="email" required>
+      <label for="email">Email</label>
+    </div>
+
+    <div class="inputbox">
+      <ion-icon name="lock-closed-outline"></ion-icon>
+      <input type="password" id="password" name="password" required>
+      <label for="password">Password</label>
+    </div>
+
+    <div class="inputbox">
+      <ion-icon name="lock-closed-outline"></ion-icon>
+      <input type="password" id="passwordcon" name="passwordcon" required>
+      <label for="passwordcon">Confirm Password</label>
+    </div>
+
+    <button type="submit">Sign Up</button>
+
+    <div class="register">
+      <p>Already have an account? <a href="/req/login">Log In</a></p>
+    </div>
+  </form>
+
+</section>
+
+<script>
+const form = document.getElementById("signupForm");
+
+form.addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const username = document.getElementById("username").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const pwd = document.getElementById("password").value;
+  const cpwd = document.getElementById("passwordcon").value;
+
+  // Validate passwords match
+  if (pwd !== cpwd) {
+    alert("❌ Passwords do not match!");
+    return;
+  }
+
+  // Validate all fields
+  if (!username || !email || !pwd) {
+    alert("❌ Please fill in all fields!");
+    return;
+  }
+
+  console.log("Submitting registration for:", username);
+
+  fetch("/req/signup", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      username: username,
+      password: pwd
+    })
+  })
+  .then(response => {
+    console.log("Response status:", response.status);
+    
+    // Check if response is OK (status 200-299)
+    if (response.ok) {
+      return response.text().then(text => {
+        console.log("Server response:", text);
+        alert("✅ Registration successful!");
+        window.location.href = "/req/login";
+      });
+    } else {
+      // Handle error responses
+      return response.text().then(text => {
+        console.log("Error response:", text);
+        alert("❌ " + text);
+      });
+    }
+  })
+  .catch(err => {
+    console.error("Error:", err);
+    alert("⚠ Something went wrong: " + err.message);
+  });
+});
+</script>
+</body>
+</html>
+

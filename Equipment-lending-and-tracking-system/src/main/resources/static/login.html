@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Login</title>
+
+  <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+
+  <link rel="stylesheet" href="/css/style.css" />
+
+  <style>
+    .error-message {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      text-align:center;
+      font-size: 14px;
+      display:none;
+    }
+  </style>
+</head>
+
+<body>
+<section>
+    <form id="loginForm">
+        <h1>Login</h1>
+
+        <div class="error-message" id="errorBox"></div>
+
+        <div class="inputbox">
+            <ion-icon name="person-outline"></ion-icon>
+            <input id="username" type="text" required>
+            <label>Username</label>
+        </div>
+
+        <div class="inputbox">
+            <ion-icon name="lock-closed-outline"></ion-icon>
+            <input id="password" type="password" required>
+            <label>Password</label>
+        </div>
+
+        <button type="submit">Log in</button>
+
+        <div class="register">
+            <p>Don't have an account? <a href="/req/signup">Register!!</a></p>
+        </div>
+    </form>
+</section>
+
+<script>
+document.getElementById("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value.trim();
+    const errorBox = document.getElementById("errorBox");
+
+    const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+        errorBox.style.display = "block";
+        errorBox.innerText = data.message;
+        return;
+    }
+
+    // Login successful → redirect
+    window.location.href = "/index";
+});
+</script>
+
+</body>
+</html>

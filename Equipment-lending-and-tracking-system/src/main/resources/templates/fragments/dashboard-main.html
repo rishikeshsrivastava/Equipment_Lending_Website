@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<main class="main" th:fragment="main">
+  <div class="header">
+    <div>
+      <div class="title">Dashboard</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:4px">Overview of inventory and active loans</div>
+    </div>
+
+    <div class="controls">
+      <button class="btn ghost" onclick="openModal('profile')">Profile</button>
+      <button class="btn" onclick="openModal('checkout')">Checkout Item</button>
+    </div>
+  </div>
+
+  <section class="cards" aria-label="Key stats">
+    <div class="card">
+      <div class="label">Total Equipment</div>
+      <div class="big" id="totalEquip">—</div>
+      <div style="color:var(--muted);font-size:13px">All distinct item types in inventory</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Available</div>
+      <div class="big" id="availableCount">—</div>
+      <div style="color:var(--muted);font-size:13px">Items ready to be lent</div>
+    </div>
+
+    <div class="card">
+      <div class="label">On Loan</div>
+      <div class="big" id="onLoanCount">—</div>
+      <div style="color:var(--muted);font-size:13px">Active loans (not returned)</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Under Maintenance</div>
+      <div class="big" id="maintenanceCount">—</div>
+      <div style="color:var(--muted);font-size:13px">Reported items out of service</div>
+    </div>
+  </section>
+
+  <div class="top-row">
+    <div class="quick">
+      <h4>Quick actions</h4>
+      <button class="qa-btn primary" onclick="openModal('checkout')">Checkout Item</button>
+      <button class="qa-btn secondary" onclick="openModal('return')">Return Item</button>
+      <button class="qa-btn secondary" onclick="openModal('reserve')">Reserve Item</button>
+      <button class="qa-btn secondary" onclick="openModal('report')">Report Maintenance</button>
+    </div>
+
+    <div class="notifs">
+      <h4 style="margin:0 0 8px 0">Notifications</h4>
+      <div id="notifsList">
+        <div class="notif-item"><div>Loading notifications...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-table">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">My Loans</h3>
+      <div style="color:var(--muted);font-size:13px">Active loans and due dates</div>
+    </div>
+
+    <table aria-label="My loans table">
+      <thead>
+        <tr>
+          <th>Loan ID</th>
+          <th>Equipment</th>
+          <th>Checked out</th>
+          <th>Due</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="loansBody">
+        <tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading loans...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</html>
+
